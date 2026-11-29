@@ -16,7 +16,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             where: { id },
         });
 
-        if (!campaign) {
+        const allowedAudiences =
+            session.type === "DIVISION"
+                ? ["ALL", "SECTOR_ONLY", "UNIT_ONLY"]
+                : session.type === "SECTOR"
+                ? ["ALL", "SECTOR_ONLY"]
+                : ["ALL", "UNIT_ONLY"];
+
+        if (
+            !campaign ||
+            campaign.status === "ARCHIVED" ||
+            !allowedAudiences.includes(campaign.targetAudience)
+        ) {
             return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
         }
 
