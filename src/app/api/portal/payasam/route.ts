@@ -12,6 +12,28 @@ export async function GET() {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
+        const payasamCampaign = await prisma.campaign.findFirst({
+            where: { slug: { contains: "payasam" } },
+            select: { status: true, targetAudience: true },
+        });
+        const allowedAudiences =
+            session.type === "DIVISION"
+                ? ["ALL", "SECTOR_ONLY", "UNIT_ONLY"]
+                : session.type === "SECTOR"
+                ? ["ALL", "SECTOR_ONLY"]
+                : ["ALL", "UNIT_ONLY"];
+
+        if (
+            payasamCampaign &&
+            (payasamCampaign.status === "ARCHIVED" ||
+                !allowedAudiences.includes(payasamCampaign.targetAudience))
+        ) {
+            return NextResponse.json(
+                { error: "This campaign is currently unavailable." },
+                { status: 404 }
+            );
+        }
+
         if (session.type === "UNIT") {
             const [orders, sectorTarget, sectorTotals] = await Promise.all([
                 prisma.payasamOrder.findMany({
@@ -168,6 +190,28 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
+        const payasamCampaign = await prisma.campaign.findFirst({
+            where: { slug: { contains: "payasam" } },
+            select: { status: true, targetAudience: true },
+        });
+        const allowedAudiences =
+            session.type === "DIVISION"
+                ? ["ALL", "SECTOR_ONLY", "UNIT_ONLY"]
+                : session.type === "SECTOR"
+                ? ["ALL", "SECTOR_ONLY"]
+                : ["ALL", "UNIT_ONLY"];
+
+        if (
+            payasamCampaign &&
+            (payasamCampaign.status === "ARCHIVED" ||
+                !allowedAudiences.includes(payasamCampaign.targetAudience))
+        ) {
+            return NextResponse.json(
+                { error: "This campaign is currently unavailable." },
+                { status: 404 }
+            );
+        }
+
         const body = await request.json();
         const validation = validateOrderInput(body);
         if (!validation.ok) {
@@ -264,6 +308,28 @@ export async function PATCH(request: NextRequest) {
         const session = await getPortalSession();
         if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const payasamCampaign = await prisma.campaign.findFirst({
+            where: { slug: { contains: "payasam" } },
+            select: { status: true, targetAudience: true },
+        });
+        const allowedAudiences =
+            session.type === "DIVISION"
+                ? ["ALL", "SECTOR_ONLY", "UNIT_ONLY"]
+                : session.type === "SECTOR"
+                ? ["ALL", "SECTOR_ONLY"]
+                : ["ALL", "UNIT_ONLY"];
+
+        if (
+            payasamCampaign &&
+            (payasamCampaign.status === "ARCHIVED" ||
+                !allowedAudiences.includes(payasamCampaign.targetAudience))
+        ) {
+            return NextResponse.json(
+                { error: "This campaign is currently unavailable." },
+                { status: 404 }
+            );
         }
 
         const body = await request.json();
