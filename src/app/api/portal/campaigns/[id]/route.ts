@@ -25,7 +25,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
         if (
             !campaign ||
-            campaign.status === "ARCHIVED" ||
+            campaign.status !== "ACTIVE" ||
             !allowedAudiences.includes(campaign.targetAudience)
         ) {
             return NextResponse.json({ error: "Campaign not found" }, { status: 404 });

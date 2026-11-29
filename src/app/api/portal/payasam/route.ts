@@ -25,7 +25,7 @@ export async function GET() {
 
         if (
             payasamCampaign &&
-            (payasamCampaign.status === "ARCHIVED" ||
+            (payasamCampaign.status !== "ACTIVE" ||
                 !allowedAudiences.includes(payasamCampaign.targetAudience))
         ) {
             return NextResponse.json(
@@ -203,7 +203,7 @@ export async function POST(request: NextRequest) {
 
         if (
             payasamCampaign &&
-            (payasamCampaign.status === "ARCHIVED" ||
+            (payasamCampaign.status !== "ACTIVE" ||
                 !allowedAudiences.includes(payasamCampaign.targetAudience))
         ) {
             return NextResponse.json(
@@ -323,7 +323,7 @@ export async function PATCH(request: NextRequest) {
 
         if (
             payasamCampaign &&
-            (payasamCampaign.status === "ARCHIVED" ||
+            (payasamCampaign.status !== "ACTIVE" ||
                 !allowedAudiences.includes(payasamCampaign.targetAudience))
         ) {
             return NextResponse.json(
