@@ -427,6 +427,33 @@ export default function AdminPayasamChallengePage() {
                 <div className="flex flex-wrap items-center gap-2.5">
                     <button
                         type="button"
+                        onClick={async () => {
+                            const nextOpen = !(data as any).isPublicOpen;
+                            try {
+                                const res = await fetch("/api/admin/payasam", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ action: "TOGGLE_PUBLIC_LINK", isPublicOpen: nextOpen }),
+                                });
+                                if (res.ok) {
+                                    setData((prev) => (prev ? ({ ...prev, isPublicOpen: nextOpen } as any) : prev));
+                                }
+                            } catch {}
+                        }}
+                        className={cn(
+                            "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer border",
+                            (data as any).isPublicOpen === false
+                                ? "bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
+                                : "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                        )}
+                    >
+                        <span>
+                            {(data as any).isPublicOpen === false ? "Public Link: Closed" : "Public Link: Open"}
+                        </span>
+                    </button>
+
+                    <button
+                        type="button"
                         onClick={() => copyText(getPublicLink(), "public-link")}
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 text-xs font-semibold transition-colors cursor-pointer"
                     >

@@ -6,7 +6,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
     try {
-        const [sectors, targets, orderStats] = await Promise.all([
+        const [payasamCampaign, sectors, targets, orderStats] = await Promise.all([
+            prisma.campaign.findFirst({
+                where: { slug: { contains: "payasam" } },
+                select: { status: true },
+            }),
             prisma.sector.findMany({
                 select: {
                     id: true,
@@ -38,7 +42,10 @@ export async function GET() {
         const totalLiters = roundLiters(orderStats._sum.liters || 0);
         const totalOrders = orderStats._count.id || 0;
 
+        const isClosed = payasamCampaign ? payasamCampaign.status !== "ACTIVE" : false;
+
         return NextResponse.json({
+            isClosed,
             sectors,
             summary: {
                 totalTarget,
@@ -57,6 +64,17 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
     try {
+        const payasamCampaign = await prisma.campaign.findFirst({
+            where: { slug: { contains: "payasam" } },
+            select: { status: true },
+        });
+        if (payasamCampaign && payasamCampaign.status !== "ACTIVE") {
+            return NextResponse.json(
+                { error: "Payasam Challenge public orders are currently closed." },
+                { status: 403 }
+            );
+        }
+
         const body = await request.json();
         const sectorId = typeof body.sectorId === "string" ? body.sectorId.trim() : "";
         const unitId = typeof body.unitId === "string" ? body.unitId.trim() : "";

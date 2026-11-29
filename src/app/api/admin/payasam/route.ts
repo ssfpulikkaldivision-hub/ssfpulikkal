@@ -177,6 +177,21 @@ export async function PATCH(request: NextRequest) {
         const now = new Date();
         let updateData: Record<string, unknown> = {};
 
+        if (action === "TOGGLE_PUBLIC_LINK") {
+            const nextStatus = body.isPublicOpen ? "ACTIVE" : "CLOSED";
+            const existing = await prisma.campaign.findFirst({
+                where: { slug: { contains: "payasam" } },
+                select: { id: true },
+            });
+            if (existing) {
+                await prisma.campaign.update({
+                    where: { id: existing.id },
+                    data: { status: nextStatus },
+                });
+            }
+            return NextResponse.json({ success: true, isPublicOpen: nextStatus === "ACTIVE" });
+        }
+
         switch (action) {
             case "MARK_PAID":
                 updateData = { paymentStatus: "PAID" };
