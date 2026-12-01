@@ -222,83 +222,94 @@ export function TicketFinder() {
                     {/* Visual Card */}
                     <div
                         ref={ticketRef}
-                        className="max-w-3xl mx-auto bg-white rounded-3xl overflow-hidden shadow-2xl border border-gray-200 transition-all text-black relative flex flex-col sm:flex-row"
+                        className="max-w-md mx-auto bg-white rounded-3xl overflow-hidden shadow-2xl border border-gray-200 transition-all text-black relative"
                     >
-                        {/* Left Section: QR Code + Name, Sector, Mobile No */}
-                        <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between bg-white relative">
-                            <div className="flex flex-col sm:flex-row items-center sm:items-end gap-6 my-auto">
-                                {/* Dark Rounded QR Code Box */}
-                                <div className="shrink-0 flex flex-col items-center">
-                                    <div className="bg-[#1c1c1c] p-3.5 rounded-2xl shadow-md">
-                                        <img
-                                            src={currentTicket.qrCode}
-                                            alt={`QR Code for ${currentTicket.ticketNumber}`}
-                                            className="w-36 h-36 sm:w-40 sm:h-40 object-contain rounded-lg bg-white p-1.5"
-                                        />
+                        {/* Top Section: Event Cover Image */}
+                        {currentTicket.event.image ? (
+                            <div className="relative w-full bg-black">
+                                <img
+                                    src={currentTicket.event.image}
+                                    alt={currentTicket.event.title}
+                                    className="w-full h-56 sm:h-64 object-cover"
+                                />
+                            </div>
+                        ) : (
+                            <div className="bg-black text-white p-6 relative overflow-hidden">
+                                <div className="relative z-10">
+                                    <div className="flex items-center justify-between mb-3">
+                                        <span className="text-[11px] font-bold tracking-[0.2em] text-white/80 uppercase">
+                                            SSF Pulikkal Division
+                                        </span>
+                                        <span className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] uppercase tracking-wider font-bold px-2 py-0.5 rounded-full">
+                                            Delegate Pass
+                                        </span>
                                     </div>
-                                    <span className="mt-2 text-[11px] font-mono font-bold text-gray-500 tracking-wider">
-                                        {currentTicket.ticketNumber}
+                                    <h2 className="text-2xl font-display font-medium text-white tracking-tight">
+                                        {currentTicket.event.title}
+                                    </h2>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Perforated Ticket Divider with Side Notches */}
+                        <div className="relative flex items-center justify-center py-3 bg-white">
+                            <div className="w-6 h-6 rounded-full bg-[#f8faf9] border-r border-gray-200 -ml-3 shrink-0" />
+                            <div className="flex-1 mx-2 border-b-[3px] border-dotted border-gray-300" />
+                            <div className="w-6 h-6 rounded-full bg-[#f8faf9] border-l border-gray-200 -mr-3 shrink-0" />
+                        </div>
+
+                        {/* Bottom Section: QR Code, Name, Sector, Mobile */}
+                        <div className="px-6 pb-6 pt-2 text-center space-y-5">
+                            {/* QR Code Container */}
+                            <div className="inline-block">
+                                <div className="p-2.5 bg-white border border-gray-200 rounded-2xl shadow-inner inline-block">
+                                    <img
+                                        src={currentTicket.qrCode}
+                                        alt={`QR Code for ${currentTicket.ticketNumber}`}
+                                        className="w-40 h-40 sm:w-44 sm:h-44 mx-auto object-contain"
+                                    />
+                                </div>
+                                <p className="text-[10px] uppercase tracking-widest text-gray-400 font-bold mt-1.5">
+                                    {currentTicket.ticketNumber}
+                                </p>
+                            </div>
+
+                            {/* Delegate Name, Sector & Mobile */}
+                            <div className="bg-gray-50/90 border border-gray-100 rounded-2xl p-4 space-y-2.5 text-left">
+                                <div>
+                                    <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 block">
+                                        Name
+                                    </span>
+                                    <span className="text-lg font-bold text-black tracking-tight">
+                                        {currentTicket.name}
                                     </span>
                                 </div>
-
-                                {/* Name, Sector, Mobile No */}
-                                <div className="text-center sm:text-left space-y-1.5 pb-1">
-                                    <div>
-                                        <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 block">
-                                            Name
-                                        </span>
-                                        <h3 className="text-lg sm:text-xl font-black text-gray-950 tracking-tight leading-tight">
-                                            {currentTicket.name}
-                                        </h3>
-                                    </div>
+                                <div className="grid grid-cols-2 gap-3 pt-2 border-t border-gray-200/70">
                                     <div>
                                         <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 block">
                                             Sector
                                         </span>
-                                        <p className="text-sm font-bold text-gray-800">
+                                        <span className="text-sm font-bold text-black">
                                             {currentTicket.sector}
-                                        </p>
+                                        </span>
                                     </div>
                                     <div>
                                         <span className="text-[10px] uppercase tracking-wider font-bold text-gray-400 block">
-                                            Mobile No
+                                            Mobile
                                         </span>
-                                        <p className="text-sm font-mono font-semibold text-gray-700">
+                                        <span className="text-sm font-mono font-semibold text-black">
                                             {formatMobile(currentTicket.mobile)}
-                                        </p>
+                                        </span>
                                     </div>
                                 </div>
                             </div>
-
-                            {/* Admission Status Badge */}
-                            <div className="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between gap-2">
-                                {currentTicket.isAdmitted ? (
-                                    <div className="inline-flex items-center gap-1.5 bg-emerald-100 text-emerald-800 text-[11px] font-bold px-3 py-1 rounded-full">
-                                        <CheckCircle2 size={13} className="text-emerald-600" />
-                                        <span>ADMITTED</span>
-                                    </div>
-                                ) : (
-                                    <div className="inline-flex items-center gap-1.5 bg-gray-100 text-gray-700 text-[11px] font-bold px-3 py-1 rounded-full">
-                                        <ShieldCheck size={13} className="text-gray-500" />
-                                        <span>CONFIRMED PASS</span>
-                                    </div>
-                                )}
-                                <span className="text-[10px] text-gray-400 font-medium">
-                                    {currentTicket.unit}
-                                </span>
-                            </div>
                         </div>
 
-                        {/* Perforated Divider */}
-                        <div className="border-t-2 sm:border-t-0 sm:border-l-2 border-dashed border-gray-200 relative" />
-
-                        {/* Right Stub: Exact Division Students' Council Artwork */}
-                        <div className="sm:w-64 bg-[#f4f4f4] shrink-0 flex items-stretch justify-center overflow-hidden">
-                            <img
-                                src="/council-ticket-stub.jpg"
-                                alt="Division Students' Council 2026"
-                                className="w-full h-full object-cover"
-                            />
+                        {/* Card Footer */}
+                        <div className="bg-gray-50 border-t border-gray-100 px-6 py-3 text-center">
+                            <p className="text-xs font-bold tracking-wide text-gray-700">
+                                SSF Pulikkal Division
+                            </p>
                         </div>
                     </div>
 
