@@ -292,42 +292,13 @@ export function TicketFinder() {
                         {/* Perforated Divider */}
                         <div className="border-t-2 sm:border-t-0 sm:border-l-2 border-dashed border-gray-200 relative" />
 
-                        {/* Right Stub: Division Students' Council Branding */}
-                        <div className="sm:w-64 bg-[#f4f4f4] p-6 flex flex-col justify-between text-left shrink-0">
-                            <div className="text-[9px] font-bold uppercase tracking-wider text-gray-500 flex items-center justify-between">
-                                <span>SAMASTHA CENTENARY</span>
-                                <span>SSF</span>
-                            </div>
-
-                            <div className="my-5 space-y-1">
-                                <p className="text-lg font-light text-gray-900 leading-none">
-                                    Division
-                                </p>
-                                <p className="text-xl font-black text-gray-950 leading-none">
-                                    Students&apos;
-                                </p>
-                                <div className="bg-gradient-to-b from-red-600 to-orange-500 text-white font-black text-3xl tracking-tight px-2 py-1 rounded-md inline-block leading-none">
-                                    COUNCIL
-                                </div>
-                                <div className="pt-2 space-y-1">
-                                    <div className="bg-orange-500 text-white text-[11px] font-black tracking-wide px-2 py-0.5 rounded-xs inline-block">
-                                        2026 DECEMBER 18
-                                    </div>
-                                    <br />
-                                    <div className="bg-red-600 text-white text-xs font-black tracking-wider px-2 py-0.5 rounded-xs inline-block">
-                                        PULIKKAL
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="pt-2 border-t border-gray-200/80">
-                                <p className="text-[11px] font-bold text-gray-900 leading-tight">
-                                    SSF Pulikkal Division
-                                </p>
-                                <p className="text-[10px] text-gray-500 leading-tight">
-                                    Students&apos; Centre, Siyamkandam
-                                </p>
-                            </div>
+                        {/* Right Stub: Exact Division Students' Council Artwork */}
+                        <div className="sm:w-64 bg-[#f4f4f4] shrink-0 flex items-stretch justify-center overflow-hidden">
+                            <img
+                                src="/council-ticket-stub.jpg"
+                                alt="Division Students' Council 2026"
+                                className="w-full h-full object-cover"
+                            />
                         </div>
                     </div>
 
