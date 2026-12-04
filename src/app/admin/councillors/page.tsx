@@ -97,7 +97,7 @@ export default function AdminCouncillorsPage() {
     const [searchingMembers, setSearchingMembers] = useState(false);
 
     useEffect(() => {
-        if (!showAddModal || editingCouncillor || memberSearch.trim().length < 2) {
+        if (!showAddModal || memberSearch.trim().length < 2) {
             setMemberResults([]);
             return;
         }
@@ -116,7 +116,7 @@ export default function AdminCouncillorsPage() {
             }
         }, 250);
         return () => clearTimeout(timer);
-    }, [memberSearch, showAddModal, editingCouncillor]);
+    }, [memberSearch, showAddModal]);
     const [showBulkModal, setShowBulkModal] = useState(false);
     const [editingCouncillor, setEditingCouncillor] = useState<Councillor | null>(null);
     const [viewTicketCouncillor, setViewTicketCouncillor] = useState<Councillor | null>(null);
