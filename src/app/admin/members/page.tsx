@@ -1,0 +1,478 @@
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from "react";
+import * as XLSX from "xlsx";
+import {
+    Users,
+    Upload,
+    Search,
+    Trash2,
+    Loader2,
+    ChevronLeft,
+    ChevronRight,
+    X,
+    FileSpreadsheet,
+} from "lucide-react";
+
+interface MemberRow {
+    id: string;
+    slNo: string | null;
+    name: string | null;
+    mobile: string | null;
+    dob: string | null;
+    age: string | null;
+    sector: string | null;
+    unit: string | null;
+    educationType: string | null;
+    course: string | null;
+    institution: string | null;
+    job: string | null;
+    jobLocation: string | null;
+    jobPlace: string | null;
+}
+
+interface FilterOptions {
+    sectors: string[];
+    units: string[];
+    educationTypes: string[];
+    jobs: string[];
+}
+
+function normalizeHeader(h: string): string {
+    return h.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function mapExcelRow(raw: Record<string, unknown>) {
+    const normalized: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(raw)) {
+        normalized[normalizeHeader(k)] = v;
+    }
+
+    const pick = (...keys: string[]) => {
+        for (const k of keys) {
+            const val = normalized[k];
+            if (val !== undefined && val !== null && String(val).trim() !== "") {
+                return String(val).trim();
+            }
+        }
+        return null;
+    };
+
+    return {
+        slNo: pick("slno", "sl", "sno", "serialno"),
+        name: pick("name", "fullname", "membername"),
+        mobile: pick("mobilenomber", "mobilenumber", "mobile", "phone", "phoneno"),
+        dob: pick("dob", "dateofbirth"),
+        age: pick("age"),
+        sector: pick("sector"),
+        unit: pick("unit"),
+        educationType: pick("educationtype", "education"),
+        course: pick("course"),
+        institution: pick("institution", "school", "college"),
+        job: pick("job", "occupation", "profession"),
+        jobLocation: pick("joblocation"),
+        jobPlace: pick("jobplace", "workplace"),
+    };
+}
+
+export default function AdminMembersPage() {
+    const [members, setMembers] = useState<MemberRow[]>([]);
+    const [total, setTotal] = useState(0);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
+    const [loading, setLoading] = useState(true);
+
+    const [search, setSearch] = useState("");
+    const [sector, setSector] = useState("");
+    const [unit, setUnit] = useState("");
+    const [educationType, setEducationType] = useState("");
+    const [job, setJob] = useState("");
+    const [filters, setFilters] = useState<FilterOptions>({
+        sectors: [],
+        units: [],
+        educationTypes: [],
+        jobs: [],
+    });
+
+    const [importing, setImporting] = useState(false);
+    const [importProgress, setImportProgress] = useState<{ done: number; total: number } | null>(null);
+    const [clearing, setClearing] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const fetchMembers = useCallback(async () => {
+        setLoading(true);
+        try {
+            const params = new URLSearchParams({
+                page: String(page),
+                limit: "50",
+            });
+            if (search.trim()) params.set("search", search.trim());
+            if (sector) params.set("sector", sector);
+            if (unit) params.set("unit", unit);
+            if (educationType) params.set("educationType", educationType);
+            if (job) params.set("job", job);
+
+            const res = await fetch(`/api/admin/members?${params.toString()}`);
+            if (res.ok) {
+                const data = await res.json();
+                setMembers(data.members || []);
+                setTotal(data.total || 0);
+                setTotalPages(data.totalPages || 1);
+                if (data.filters) {
+                    setFilters(data.filters);
+                }
+            }
+        } catch (err) {
+            console.error("Failed to fetch members:", err);
+        } finally {
+            setLoading(false);
+        }
+    }, [page, search, sector, unit, educationType, job]);
+
+    useEffect(() => {
+        const timer = setTimeout(() => {
+            fetchMembers();
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [fetchMembers]);
+
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        setImporting(true);
+        setImportProgress(null);
+
+        try {
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: "array" });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(firstSheet, {
+                defval: "",
+                raw: false,
+            });
+
+            const mappedRows = rawRows
+                .map(mapExcelRow)
+                .filter((r) => Object.values(r).some((v) => v !== null));
+
+            if (mappedRows.length === 0) {
+                alert("No valid rows found in the uploaded file.");
+                return;
+            }
+
+            const BATCH_SIZE = 500;
+            setImportProgress({ done: 0, total: mappedRows.length });
+
+            for (let i = 0; i < mappedRows.length; i += BATCH_SIZE) {
+                const batch = mappedRows.slice(i, i + BATCH_SIZE);
+                const res = await fetch("/api/admin/members/import", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ rows: batch }),
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.error || "Batch import failed");
+                }
+
+                setImportProgress({
+                    done: Math.min(i + batch.length, mappedRows.length),
+                    total: mappedRows.length,
+                });
+            }
+
+            alert(`Successfully imported ${mappedRows.length} members!`);
+            setPage(1);
+            fetchMembers();
+        } catch (err) {
+            console.error("Import error:", err);
+            alert(err instanceof Error ? err.message : "Failed to import Excel file.");
+        } finally {
+            setImporting(false);
+            setImportProgress(null);
+            if (fileInputRef.current) fileInputRef.current.value = "";
+        }
+    };
+
+    const handleClearAll = async () => {
+        if (!confirm(`Are you sure you want to delete ALL ${total} members? This cannot be undone.`)) {
+            return;
+        }
+        setClearing(true);
+        try {
+            const res = await fetch("/api/admin/members?all=true", { method: "DELETE" });
+            if (res.ok) {
+                setPage(1);
+                fetchMembers();
+            } else {
+                alert("Failed to clear members.");
+            }
+        } catch {
+            alert("Error clearing members.");
+        } finally {
+            setClearing(false);
+        }
+    };
+
+    const resetFilters = () => {
+        setSearch("");
+        setSector("");
+        setUnit("");
+        setEducationType("");
+        setJob("");
+        setPage(1);
+    };
+
+    return (
+        <div className="space-y-6">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-2xs">
+                <div>
+                    <h1 className="text-2xl font-bold text-black flex items-center gap-2.5">
+                        <Users size={24} />
+                        <span>Members Directory</span>
+                    </h1>
+                    <p className="text-xs sm:text-sm text-gray-500 mt-1">
+                        Total Members: <span className="font-bold text-black">{total.toLocaleString()}</span>
+                    </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                    <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".xlsx,.xls,.csv"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                    />
+                    <button
+                        type="button"
+                        disabled={importing}
+                        onClick={() => fileInputRef.current?.click()}
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-black hover:bg-gray-800 text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                    >
+                        {importing ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
+                        <span>
+                            {importing && importProgress
+                                ? `Uploading ${importProgress.done} / ${importProgress.total}...`
+                                : "Upload Excel / CSV"}
+                        </span>
+                    </button>
+
+                    {total > 0 && (
+                        <button
+                            type="button"
+                            disabled={clearing || importing}
+                            onClick={handleClearAll}
+                            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                        >
+                            {clearing ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                            <span>Clear All</span>
+                        </button>
+                    )}
+                </div>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-2xs space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div className="relative">
+                        <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                            type="text"
+                            value={search}
+                            onChange={(e) => {
+                                setSearch(e.target.value);
+                                setPage(1);
+                            }}
+                            placeholder="Search name, mobile, Sl.No..."
+                            className="w-full pl-9 pr-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:border-black"
+                        />
+                    </div>
+
+                    <select
+                        value={sector}
+                        onChange={(e) => {
+                            setSector(e.target.value);
+                            setUnit("");
+                            setPage(1);
+                        }}
+                        className="px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-black"
+                    >
+                        <option value="">All Sectors</option>
+                        {filters.sectors.map((s) => (
+                            <option key={s} value={s}>
+                                {s}
+                            </option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={unit}
+                        onChange={(e) => {
+                            setUnit(e.target.value);
+                            setPage(1);
+                        }}
+                        className="px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-black"
+                    >
+                        <option value="">All Units</option>
+                        {filters.units.map((u) => (
+                            <option key={u} value={u}>
+                                {u}
+                            </option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={educationType}
+                        onChange={(e) => {
+                            setEducationType(e.target.value);
+                            setPage(1);
+                        }}
+                        className="px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-black"
+                    >
+                        <option value="">All Education Types</option>
+                        {filters.educationTypes.map((ed) => (
+                            <option key={ed} value={ed}>
+                                {ed}
+                            </option>
+                        ))}
+                    </select>
+
+                    <select
+                        value={job}
+                        onChange={(e) => {
+                            setJob(e.target.value);
+                            setPage(1);
+                        }}
+                        className="px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-black"
+                    >
+                        <option value="">All Jobs</option>
+                        {filters.jobs.map((j) => (
+                            <option key={j} value={j}>
+                                {j}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+
+                {(search || sector || unit || educationType || job) && (
+                    <div className="flex items-center justify-end">
+                        <button
+                            type="button"
+                            onClick={resetFilters}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-black cursor-pointer"
+                        >
+                            <X size={13} />
+                            <span>Reset Filters</span>
+                        </button>
+                    </div>
+                )}
+            </div>
+
+            {/* Table */}
+            <div className="bg-white rounded-2xl border border-gray-100 shadow-2xs overflow-hidden">
+                <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr className="bg-gray-50 border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-500">
+                                <th className="py-3 px-3">Sl.No</th>
+                                <th className="py-3 px-3">Name</th>
+                                <th className="py-3 px-3">Mobile</th>
+                                <th className="py-3 px-3">DOB</th>
+                                <th className="py-3 px-3">Age</th>
+                                <th className="py-3 px-3">Sector</th>
+                                <th className="py-3 px-3">Unit</th>
+                                <th className="py-3 px-3">Education Type</th>
+                                <th className="py-3 px-3">Course</th>
+                                <th className="py-3 px-3">Institution</th>
+                                <th className="py-3 px-3">Job</th>
+                                <th className="py-3 px-3">Job Location</th>
+                                <th className="py-3 px-3">Job Place</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {loading ? (
+                                <tr>
+                                    <td colSpan={13} className="py-12 text-center text-gray-400">
+                                        <Loader2 size={20} className="animate-spin mx-auto mb-2" />
+                                        Loading members...
+                                    </td>
+                                </tr>
+                            ) : members.length === 0 ? (
+                                <tr>
+                                    <td colSpan={13} className="py-12 text-center text-gray-400">
+                                        <FileSpreadsheet size={24} className="mx-auto mb-2 text-gray-300" />
+                                        No members found. Upload an Excel/CSV file to get started.
+                                    </td>
+                                </tr>
+                            ) : (
+                                members.map((m) => (
+                                    <tr key={m.id} className="hover:bg-gray-50/70 transition-colors">
+                                        <td className="py-2.5 px-3 text-gray-500">{m.slNo || "-"}</td>
+                                        <td className="py-2.5 px-3 font-semibold text-gray-900 whitespace-nowrap">
+                                            {m.name || "-"}
+                                        </td>
+                                        <td className="py-2.5 px-3 font-mono text-gray-700 whitespace-nowrap">
+                                            {m.mobile || "-"}
+                                        </td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">{m.dob || "-"}</td>
+                                        <td className="py-2.5 px-3 text-gray-600">{m.age || "-"}</td>
+                                        <td className="py-2.5 px-3 text-gray-700 whitespace-nowrap">{m.sector || "-"}</td>
+                                        <td className="py-2.5 px-3 text-gray-700 whitespace-nowrap">{m.unit || "-"}</td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">
+                                            {m.educationType || "-"}
+                                        </td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">{m.course || "-"}</td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">
+                                            {m.institution || "-"}
+                                        </td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">{m.job || "-"}</td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">
+                                            {m.jobLocation || "-"}
+                                        </td>
+                                        <td className="py-2.5 px-3 text-gray-600 whitespace-nowrap">
+                                            {m.jobPlace || "-"}
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                    <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100 bg-gray-50/50 text-xs">
+                        <span className="text-gray-500">
+                            Page <span className="font-bold text-black">{page}</span> of{" "}
+                            <span className="font-bold text-black">{totalPages}</span>
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                disabled={page <= 1}
+                                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+                            >
+                                <ChevronLeft size={14} />
+                                <span>Prev</span>
+                            </button>
+                            <button
+                                type="button"
+                                disabled={page >= totalPages}
+                                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 cursor-pointer"
+                            >
+                                <span>Next</span>
+                                <ChevronRight size={14} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}

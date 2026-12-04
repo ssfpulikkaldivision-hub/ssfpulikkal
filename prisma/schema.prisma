@@ -277,3 +277,29 @@ model Unit {
   @@unique([sectorId, name])
   @@index([sectorId])
 }
+
+model Member {
+  id            String   @id @default(cuid())
+  slNo          String?
+  name          String?
+  mobile        String?
+  dob           String?
+  age           String?
+  sector        String?
+  unit          String?
+  educationType String?
+  course        String?
+  institution   String?
+  job           String?
+  jobLocation   String?
+  jobPlace      String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([sector])
+  @@index([unit])
+  @@index([educationType])
+  @@index([job])
+  @@index([mobile])
+  @@index([name])
+}

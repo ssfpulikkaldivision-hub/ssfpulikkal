@@ -18,7 +18,8 @@ import {
     Ticket,
     Building2,
     Layers,
-    Droplets
+    Droplets,
+    Users
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
@@ -54,6 +55,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         { name: "News", href: "/admin/news", icon: <Newspaper size={18} /> },
         { name: "Events Manager", href: "/admin/events", icon: <Calendar size={18} /> },
         { name: "Entities (Hierarchy)", href: "/admin/entities", icon: <Building2 size={18} /> },
+        { name: "Members", href: "/admin/members", icon: <Users size={18} /> },
         { name: "Payasam Challenge", href: "/admin/payasam-challenge", icon: <Droplets size={18} /> },
         { name: "Campaigns & Portal", href: "/admin/campaigns", icon: <Layers size={18} /> },
         { name: "Students Council", href: "/admin/councillors", icon: <Ticket size={18} /> },
