@@ -85,6 +85,38 @@ export default function AdminCouncillorsPage() {
 
     // Modals
     const [showAddModal, setShowAddModal] = useState(false);
+    const [memberSearch, setMemberSearch] = useState("");
+    const [memberResults, setMemberResults] = useState<Array<{
+        id: string;
+        slNo: string | null;
+        name: string | null;
+        mobile: string | null;
+        sector: string | null;
+        unit: string | null;
+    }>>([]);
+    const [searchingMembers, setSearchingMembers] = useState(false);
+
+    useEffect(() => {
+        if (!showAddModal || editingCouncillor || memberSearch.trim().length < 2) {
+            setMemberResults([]);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            setSearchingMembers(true);
+            try {
+                const res = await fetch(`/api/admin/members?search=${encodeURIComponent(memberSearch.trim())}&limit=10`);
+                if (res.ok) {
+                    const data = await res.json();
+                    setMemberResults(data.members || []);
+                }
+            } catch {
+                // ignore
+            } finally {
+                setSearchingMembers(false);
+            }
+        }, 250);
+        return () => clearTimeout(timer);
+    }, [memberSearch, showAddModal, editingCouncillor]);
     const [showBulkModal, setShowBulkModal] = useState(false);
     const [editingCouncillor, setEditingCouncillor] = useState<Councillor | null>(null);
     const [viewTicketCouncillor, setViewTicketCouncillor] = useState<Councillor | null>(null);
@@ -977,6 +1009,55 @@ export default function AdminCouncillorsPage() {
                         )}
 
                         <form onSubmit={handleSaveCouncillor} className="space-y-4 text-xs">
+                            {/* Select from Members Directory */}
+                            {!editingCouncillor && (
+                                <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2">
+                                    <label className="block font-bold text-gray-600 uppercase tracking-wider">
+                                        Select from Members List
+                                    </label>
+                                    <input
+                                        type="text"
+                                        placeholder="Search member by name, mobile, or Sl.No..."
+                                        value={memberSearch}
+                                        onChange={(e) => setMemberSearch(e.target.value)}
+                                        className="w-full border border-gray-200 bg-white rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-black"
+                                    />
+                                    {searchingMembers && (
+                                        <p className="text-[11px] text-gray-400">Searching members...</p>
+                                    )}
+                                    {memberResults.length > 0 && (
+                                        <div className="max-h-40 overflow-y-auto bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
+                                            {memberResults.map((m) => (
+                                                <button
+                                                    key={m.id}
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setForm({
+                                                            ...form,
+                                                            name: m.name || form.name,
+                                                            mobile: m.mobile || form.mobile,
+                                                            sector: m.sector || form.sector,
+                                                            unit: m.unit || form.unit,
+                                                        });
+                                                        setMemberSearch("");
+                                                        setMemberResults([]);
+                                                    }}
+                                                    className="w-full text-left px-3 py-2 hover:bg-gray-50 transition-colors cursor-pointer"
+                                                >
+                                                    <div className="font-semibold text-gray-900">
+                                                        {m.name || "Unnamed"}{" "}
+                                                        {m.mobile ? <span className="font-mono text-gray-500">({m.mobile})</span> : null}
+                                                    </div>
+                                                    <div className="text-[10px] text-gray-500">
+                                                        {[m.sector, m.unit, m.slNo ? `Sl.No: ${m.slNo}` : null].filter(Boolean).join(" • ")}
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             {/* Name */}
                             <div>
                                 <label className="block font-bold text-gray-600 uppercase tracking-wider mb-1.5">
