@@ -1027,32 +1027,72 @@ export default function AdminCouncillorsPage() {
                                     )}
                                     {memberResults.length > 0 && (
                                         <div className="max-h-40 overflow-y-auto bg-white border border-gray-200 rounded-lg divide-y divide-gray-100">
-                                            {memberResults.map((m) => (
+                                            {memberResults.map((m) => {
+                                                const mNormMobile = m.mobile ? m.mobile.replace(/\D/g, "").slice(-10) : "";
+                                                const alreadyAdded = councillors.some((c) => {
+                                                    const cNormMobile = c.mobile ? c.mobile.replace(/\D/g, "").slice(-10) : "";
+                                                    if (mNormMobile && cNormMobile) {
+                                                        return mNormMobile === cNormMobile;
+                                                    }
+                                                    return (
+                                                        c.name?.trim().toLowerCase() === m.name?.trim().toLowerCase() &&
+                                                        c.unit?.trim().toLowerCase() === m.unit?.trim().toLowerCase()
+                                                    );
+                                                });
+
+                                                return (
                                                 <button
                                                     key={m.id}
                                                     type="button"
+                                                    disabled={alreadyAdded}
                                                     onClick={() => {
+                                                        if (alreadyAdded) return;
+                                                        const matchedSector = m.sector
+                                                            ? existingSectors.find(
+                                                                  (s) => s.toLowerCase() === m.sector!.trim().toLowerCase()
+                                                              ) || m.sector.trim()
+                                                            : form.sector;
+                                                        const entitySec = entitiesSectors.find(
+                                                            (s) => s.name.toLowerCase() === matchedSector.toLowerCase()
+                                                        );
+                                                        const matchedUnit = m.unit && entitySec?.units
+                                                            ? entitySec.units.find(
+                                                                  (u: any) => u.name.toLowerCase() === m.unit!.trim().toLowerCase()
+                                                              )?.name || m.unit.trim()
+                                                            : m.unit || form.unit;
                                                         setForm({
                                                             ...form,
                                                             name: m.name || form.name,
                                                             mobile: m.mobile || form.mobile,
-                                                            sector: m.sector || form.sector,
-                                                            unit: m.unit || form.unit,
+                                                            sector: matchedSector,
+                                                            unit: matchedUnit,
                                                         });
                                                         setMemberSearch("");
                                                         setMemberResults([]);
                                                     }}
-                                                    className="w-full text-left px-3 py-2 hover:bg-gray-50 transition-colors cursor-pointer"
+                                                    className={`w-full text-left px-3 py-2 transition-colors ${
+                                                        alreadyAdded
+                                                            ? "bg-gray-50 opacity-60 cursor-not-allowed"
+                                                            : "hover:bg-gray-50 cursor-pointer"
+                                                    }`}
                                                 >
-                                                    <div className="font-semibold text-gray-900">
-                                                        {m.name || "Unnamed"}{" "}
-                                                        {m.mobile ? <span className="font-mono text-gray-500">({m.mobile})</span> : null}
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <div className="font-semibold text-gray-900">
+                                                            {m.name || "Unnamed"}{" "}
+                                                            {m.mobile ? <span className="font-mono text-gray-500">({m.mobile})</span> : null}
+                                                        </div>
+                                                        {alreadyAdded && (
+                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 shrink-0">
+                                                                Already Added
+                                                            </span>
+                                                        )}
                                                     </div>
                                                     <div className="text-[10px] text-gray-500">
                                                         {[m.sector, m.unit, m.slNo ? `Sl.No: ${m.slNo}` : null].filter(Boolean).join(" • ")}
                                                     </div>
                                                 </button>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     )}
                                 </div>

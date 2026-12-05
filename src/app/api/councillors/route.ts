@@ -114,6 +114,17 @@ export async function POST(request: NextRequest) {
 
         const normMobile = normalizeMobile(mobile.trim());
 
+        // Prevent duplicate councillor with the same mobile number
+        const existingCouncillor = await prisma.councillor.findFirst({
+            where: { mobile: normMobile },
+        });
+        if (existingCouncillor) {
+            return NextResponse.json(
+                { error: `This member (${existingCouncillor.name}) is already added as a councillor.` },
+                { status: 409 }
+            );
+        }
+
         // Canonicalize Sector and Unit from Entities if available
         let canonicalSector = sector.trim();
         let canonicalUnit = unit.trim();
