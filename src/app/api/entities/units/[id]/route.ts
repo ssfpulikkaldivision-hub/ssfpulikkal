@@ -25,6 +25,7 @@ export async function PUT(
 
         const existing = await prisma.unit.findUnique({
             where: { id },
+            include: { sector: true },
         });
 
         if (!existing) {
@@ -43,12 +44,104 @@ export async function PUT(
         if (secretaryMobile !== undefined) data.secretaryMobile = secretaryMobile.trim() || null;
         if (notes !== undefined) data.notes = notes.trim() || null;
 
-        const updated = await prisma.unit.update({
-            where: { id },
-            data,
-            include: {
-                sector: true,
-            },
+        const isSectorChanging =
+            data.sectorId !== undefined && data.sectorId !== existing.sectorId;
+
+        if (!isSectorChanging) {
+            const updated = await prisma.unit.update({
+                where: { id },
+                data,
+                include: {
+                    sector: true,
+                },
+            });
+
+            return NextResponse.json(updated);
+        }
+
+        const targetSector = await prisma.sector.findUnique({
+            where: { id: data.sectorId },
+        });
+
+        if (!targetSector) {
+            return NextResponse.json(
+                { error: "Target sector not found" },
+                { status: 404 }
+            );
+        }
+
+        const oldSectorName = existing.sector.name.trim().toLowerCase();
+        const unitNameLower = existing.name.trim().toLowerCase();
+
+        const updated = await prisma.$transaction(async (tx) => {
+            const updatedUnit = await tx.unit.update({
+                where: { id },
+                data,
+                include: { sector: true },
+            });
+
+            const candidateMembers = await tx.member.findMany({
+                where: { unit: { not: null }, sector: { not: null } },
+                select: { id: true, sector: true, unit: true },
+            });
+            const matchingMemberIds = candidateMembers
+                .filter(
+                    (m) =>
+                        m.unit?.trim().toLowerCase() === unitNameLower &&
+                        m.sector?.trim().toLowerCase() === oldSectorName
+                )
+                .map((m) => m.id);
+            if (matchingMemberIds.length > 0) {
+                await tx.member.updateMany({
+                    where: { id: { in: matchingMemberIds } },
+                    data: { sector: targetSector.name },
+                });
+            }
+
+            const candidateCouncillors = await tx.councillor.findMany({
+                select: { id: true, sector: true, unit: true },
+            });
+            const matchingCouncillorIds = candidateCouncillors
+                .filter(
+                    (c) =>
+                        c.unit.trim().toLowerCase() === unitNameLower &&
+                        c.sector.trim().toLowerCase() === oldSectorName
+                )
+                .map((c) => c.id);
+            if (matchingCouncillorIds.length > 0) {
+                await tx.councillor.updateMany({
+                    where: { id: { in: matchingCouncillorIds } },
+                    data: { sector: targetSector.name },
+                });
+            }
+
+            const candidateSubmissions = await tx.campaignSubmission.findMany({
+                select: { id: true, unitId: true, unitName: true, sectorName: true },
+            });
+            const matchingSubmissionIds = candidateSubmissions
+                .filter(
+                    (s) =>
+                        s.unitId === existing.id ||
+                        (s.unitName?.trim().toLowerCase() === unitNameLower &&
+                            s.sectorName?.trim().toLowerCase() === oldSectorName)
+                )
+                .map((s) => s.id);
+            if (matchingSubmissionIds.length > 0) {
+                await tx.campaignSubmission.updateMany({
+                    where: { id: { in: matchingSubmissionIds } },
+                    data: {
+                        sectorId: targetSector.id,
+                        sectorName: targetSector.name,
+                    },
+                });
+            }
+
+            await tx.payasamOrder.updateMany({
+                where: { unitId: existing.id },
+                data: { sectorId: targetSector.id },
+            });
+
+            return updatedUnit;
         });
 
         return NextResponse.json(updated);

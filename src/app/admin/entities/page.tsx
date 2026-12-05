@@ -27,6 +27,7 @@ import {
     MoreVertical,
     ArrowLeft,
     ArrowRight,
+    ArrowRightLeft,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -557,6 +558,44 @@ export default function EntitiesManagement() {
         }
     };
 
+    // Transfer Unit state & handler
+    const [transferUnitTarget, setTransferUnitTarget] = useState<{
+        unit: Unit;
+        fromSectorName: string;
+    } | null>(null);
+    const [transferSectorId, setTransferSectorId] = useState("");
+    const [transferringUnit, setTransferringUnit] = useState(false);
+
+    const handleTransferUnit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!transferUnitTarget || !transferSectorId) return;
+
+        setTransferringUnit(true);
+        try {
+            const res = await fetch(`/api/entities/units/${transferUnitTarget.unit.id}/transfer`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ targetSectorId: transferSectorId }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || "Failed to transfer unit");
+            }
+            const counts = data.counts || {};
+            setSuccessMessage(
+                `Transferred "${transferUnitTarget.unit.name}"! Updated ${counts.members || 0} members, ${counts.councillors || 0} councillors, ${counts.campaignSubmissions || 0} submissions, ${counts.payasamOrders || 0} payasam orders.`
+            );
+            setTimeout(() => setSuccessMessage(""), 6000);
+            setTransferUnitTarget(null);
+            setTransferSectorId("");
+            await fetchEntities();
+        } catch (err: any) {
+            alert(err.message || "Error transferring unit");
+        } finally {
+            setTransferringUnit(false);
+        }
+    };
+
     // Delete Unit
     const handleDeleteUnit = async (id: string, name: string) => {
         if (!confirm(`Delete unit "${name}"?`)) return;
@@ -1045,6 +1084,21 @@ Alungal,pulikkal,unit_alungal,SSF@Alungal26
                                                                 title="Edit Unit"
                                                             >
                                                                 <Edit3 size={12} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setTransferUnitTarget({
+                                                                        unit,
+                                                                        fromSectorName:
+                                                                            sectors.find((s) => s.id === unit.sectorId)?.name || "",
+                                                                    });
+                                                                    setTransferSectorId("");
+                                                                }}
+                                                                className="p-1 rounded-lg border border-gray-200 bg-white hover:bg-blue-50 text-blue-600 transition-colors cursor-pointer"
+                                                                title="Transfer Unit to Another Sector"
+                                                            >
+                                                                <ArrowRightLeft size={12} />
                                                             </button>
                                                             <button
                                                                 type="button"
@@ -2156,6 +2210,105 @@ Alungal,pulikkal,unit_alungal,SSF@Alungal26
                                 </button>
                             </div>
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Transfer Unit Modal */}
+            {transferUnitTarget && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-2xl w-full max-w-md overflow-hidden">
+                        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+                            <div className="flex items-center gap-2">
+                                <div className="p-2 rounded-xl bg-blue-50 text-blue-600">
+                                    <ArrowRightLeft size={16} />
+                                </div>
+                                <div>
+                                    <h3 className="text-sm font-bold text-zinc-900">
+                                        Transfer Unit
+                                    </h3>
+                                    <p className="text-[11px] text-zinc-500">
+                                        Move unit and all associated data to another sector
+                                    </p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setTransferUnitTarget(null)}
+                                className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleTransferUnit} className="p-5 space-y-4">
+                            <div className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs space-y-1">
+                                <div className="flex justify-between">
+                                    <span className="text-zinc-500">Unit:</span>
+                                    <span className="font-bold text-zinc-900">{transferUnitTarget.unit.name}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                    <span className="text-zinc-500">Current Sector:</span>
+                                    <span className="font-semibold text-zinc-700">{transferUnitTarget.fromSectorName}</span>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                                    Destination Sector *
+                                </label>
+                                <select
+                                    required
+                                    value={transferSectorId}
+                                    onChange={(e) => setTransferSectorId(e.target.value)}
+                                    className="w-full border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:border-black cursor-pointer"
+                                >
+                                    <option value="">-- Select Target Sector --</option>
+                                    {sectors
+                                        .filter((s) => s.id !== transferUnitTarget.unit.sectorId)
+                                        .map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name} Sector
+                                            </option>
+                                        ))}
+                                </select>
+                            </div>
+
+                            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[11px] text-amber-800 flex items-start gap-2">
+                                <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-600" />
+                                <span>
+                                    This will move the unit along with all its <strong>Members, Councillors, Campaign Submissions, and Payasam Orders</strong> to the selected sector.
+                                </span>
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setTransferUnitTarget(null)}
+                                    disabled={transferringUnit}
+                                    className="px-4 py-2 rounded-xl text-xs font-semibold text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={transferringUnit || !transferSectorId}
+                                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-black text-white text-xs font-bold hover:bg-zinc-800 disabled:opacity-50 cursor-pointer"
+                                >
+                                    {transferringUnit ? (
+                                        <>
+                                            <Loader2 size={13} className="animate-spin" />
+                                            Transferring...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <ArrowRightLeft size={13} />
+                                            Transfer Unit
+                                        </>
+                                    )}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}
